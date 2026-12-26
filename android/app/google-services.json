@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "621691624768",
+    "project_id": "cat-bomb-5fba3",
+    "storage_bucket": "cat-bomb-5fba3.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:621691624768:android:8f0910051c43ad2618eea5",
+        "android_client_info": {
+          "package_name": "com.ahmed.catbomb"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDXeNKjvMvKsOA_8AjpbYO_DfANWa-bpaw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
