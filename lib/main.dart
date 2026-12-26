@@ -1,766 +1,416 @@
-import 'dart:convert';
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:firebase_core/firebase_core.dart';
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>قنبلة القط</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:sans-serif;color:#fff;text-align:center;min-height:100vh;overflow-x:hidden;
+background:radial-gradient(circle at 50% 0,#8e5bff,#241243 68%)}
+header{display:flex;justify-content:space-between;align-items:center;padding:10px 12px}
+.pill{background:#0007;padding:6px 13px;border-radius:20px;border:1px solid #fff4;font-weight:bold}
+button{font-size:17px;padding:12px 26px;margin:4px;border:0;border-radius:30px;font-weight:bold;color:#5b2a00;
+background:linear-gradient(#ffe082,#ffb300);box-shadow:0 5px 0 #b26a00;cursor:pointer}
+button:active{transform:translateY(4px);box-shadow:none}
+button:disabled{background:#888;box-shadow:none;color:#ddd}
+.iconBtn{width:50px;height:50px;padding:0;border-radius:50%;font-size:22px;background:#ffffff2b;color:#fff;box-shadow:none;border:2px solid #fff6}
+#login{position:fixed;inset:0;z-index:20;text-align:center;
+background:radial-gradient(circle at 50% 0,#8e5bff,#241243 68%)}
+#login .logo{font-size:110px;margin-top:70px;animation:bob .8s infinite alternate}
+#login h1{font-size:42px;margin:6px;text-shadow:0 4px 0 #0006}
+.speaking{box-shadow:0 0 0 5px #69f0ae,0 0 26px #69f0ae!important}
+#stage{position:relative;height:330px}
+.opp{position:absolute;width:100px;z-index:3}
+.opp .face{font-size:43px;width:76px;height:76px;line-height:76px;margin:auto;border-radius:50%;
+background:linear-gradient(#ffe3f3,#ff9ed2);border:4px solid #fff;box-shadow:0 4px 14px #0008}
+.opp.turn .face{border-color:#ffc107;box-shadow:0 0 26px #ffc107;animation:bob .6s infinite alternate}
+@keyframes bob{from{transform:translateY(0)}to{transform:translateY(-7px)}}
+.opp b{display:block;text-shadow:0 2px 4px #000}
+.opp small{background:#0008;padding:2px 9px;border-radius:12px}
+.bubble{position:absolute;bottom:108%;right:50%;transform:translateX(50%);background:#fff;color:#333;
+padding:5px 11px;border-radius:14px;font-size:14px;font-weight:bold;white-space:nowrap;display:none;z-index:6}
+#o1{right:1%;top:122px}#o2{left:50%;transform:translateX(-50%);top:8px}#o3{left:1%;top:122px}
+#table{position:absolute;left:50%;top:108px;transform:translateX(-50%);width:80%;max-width:440px;height:190px;
+background:radial-gradient(ellipse at 50% 32%,#ffb3e2,#9d4dff 78%);border:6px solid #ffd1ec;border-radius:50%;
+box-shadow:0 18px 34px #000a,inset 0 0 42px #fff6;display:flex;align-items:center;justify-content:space-evenly}
+#table:before,#table:after{content:"";position:absolute;top:-36px;border:23px solid transparent;border-bottom:44px solid #ffb3e2;z-index:-1}
+#table:before{right:40px;transform:rotate(18deg)}
+#table:after{left:40px;transform:rotate(-18deg)}
+.pile{font-size:54px;filter:drop-shadow(0 6px 6px #0007);cursor:pointer}
+.pile small{display:block;font-size:14px;font-weight:bold;background:#0007;border-radius:12px;padding:2px 8px}
+#cat{font-size:64px;animation:bob .8s infinite alternate}
+#msg{font-size:18px;font-weight:bold;min-height:52px;padding:6px 16px 0;text-shadow:0 2px 5px #000}
+#hand{display:flex;justify-content:center;padding:18px 4px 6px;min-height:138px}
+.card{width:72px;height:108px;margin:0 -11px;border-radius:13px;padding:7px 3px;cursor:pointer;color:#fff;
+border:3px solid #fff;box-shadow:0 8px 16px #000a;transition:.18s;transform-origin:bottom center}
+.card .ic{font-size:36px;display:block}
+.card b{font-size:13px}
+.card.sel{transform:translateY(-25px) scale(1.1)!important;border-color:#ffc107;z-index:5}
+#chat{position:fixed;bottom:10px;right:10px;width:185px;text-align:right;font-size:13px;z-index:4;pointer-events:none}
+#chat div{background:#0008;border-radius:12px;padding:5px 10px;margin-top:5px}
+#modal{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:10}
+#modalBox{background:linear-gradient(#6a3df0,#3b1d7a);border:3px solid #ffd1ec;border-radius:24px;padding:24px 18px;width:88%;max-width:360px}
+#boom{position:fixed;inset:0;display:none;align-items:center;justify-content:center;font-size:135px;background:#f4433699;z-index:9;animation:shake .12s infinite}
+@keyframes shake{25%{transform:translate(6px,-4px)}75%{transform:translate(-6px,4px)}}
+.heart{position:fixed;bottom:90px;font-size:30px;z-index:8;animation:fly 2.2s ease-out forwards;pointer-events:none}
+@keyframes fly{to{transform:translateY(-330px) rotate(40deg);opacity:0}}
+</style>
+</head>
+<body>
 
-void main() async {
-      
-  WidgetsFlutterBinding.ensureInitialized();
-    await Firebase.initializeApp();
-  runApp(const TaskMasterApp());
+<div id="login">
+  <div class="logo">🐱💣</div>
+  <h1>قنبلة القط</h1>
+  <p>سجل دخولك والعب على طول، ومتتفجرش!</p>
+  <button onclick="googleLogin()" style="width:82%;max-width:340px;padding:16px;font-size:19px;background:#fff;color:#333;box-shadow:0 5px 0 #bbb">
+    🔵 تسجيل الدخول بجوجل
+  </button>
+</div>
+
+<header>
+  <span class="pill">😺 أحمد</span>
+  <span class="pill">🪙 <span id="coins">500</span></span>
+  <button class="iconBtn" onclick="startGame()">🔄</button>
+</header>
+
+<div id="stage">
+  <div class="opp" id="o1"></div>
+  <div class="opp" id="o2"></div>
+  <div class="opp" id="o3"></div>
+  <div id="table">
+    <div class="pile" onclick="if(!drawBtn.disabled)myDraw()">🂠<small>الكومة <span id="deckN"></span></small></div>
+    <div id="cat">😼</div>
+    <div class="pile" id="last">✨<small>ابدأ اللعب</small></div>
+  </div>
+</div>
+
+<div id="msg"></div>
+<div id="hand"></div>
+<button id="playBtn" onclick="myPlay()">▶️ العب</button>
+<button id="drawBtn" onclick="myDraw()">🃏 اسحب</button>
+<button class="iconBtn" id="micBtn" onclick="toggleMic()">🎤</button>
+<button class="iconBtn" onclick="gift()">🎁</button>
+
+<div id="chat"></div>
+<div id="boom">💥</div>
+<div id="modal"><div id="modalBox"><h3 id="modalTitle"></h3><div id="modalBtns"></div></div></div>
+
+<script>
+const CARDS={
+ 'نبوءة':{ic:'🔮',bg:'linear-gradient(#7b4dff,#4527a0)'},
+ 'تخطي':{ic:'⏭️',bg:'linear-gradient(#29b6f6,#0277bd)'},
+ 'خلط':{ic:'🔀',bg:'linear-gradient(#66bb6a,#2e7d32)'},
+ 'معروف':{ic:'🙏',bg:'linear-gradient(#ffa726,#e65100)'},
+ 'هجوم':{ic:'⚔️',bg:'linear-gradient(#ec407a,#880e4f)'},
+ 'لا':{ic:'🚫',bg:'linear-gradient(#78909c,#263238)'},
+ 'إبطال':{ic:'🧯',bg:'linear-gradient(#ef5350,#b71c1c)'},
+ 'قط ناري':{ic:'💣',bg:'linear-gradient(#424242,#000)'},
+ 'قط تاكو':{ic:'🌮',bg:'linear-gradient(#d4e157,#827717)'},
+ 'قط بطيخ':{ic:'🍉',bg:'linear-gradient(#66bb6a,#c62828)'},
+ 'قط قوس قزح':{ic:'🌈',bg:'linear-gradient(#ab47bc,#29b6f6)'},
+ 'قط بطاطس':{ic:'🥔',bg:'linear-gradient(#bcaaa4,#5d4037)'},
+ 'قط لحية':{ic:'🧔',bg:'linear-gradient(#8d6e63,#3e2723)'}
+};
+const CATS=['قط تاكو','قط بطيخ','قط قوس قزح','قط بطاطس','قط لحية'];
+const NAMES=['أحمد','محمد','سارة','علي'];
+const FACES=['😺','🦊','🐰','🐼'];
+const TALK=['يا رب ما اسحبش القنبلة 😱','حاسس إنها على الوش 💣','العب بسرعة يلا 😂','عندي لا، خلي بالك 🚫','مين هيتفجر الأول؟ 👀'];
+let players,deck,turn,selected,last,busy,drawsNeeded,coins=500;
+const rnd=n=>Math.floor(Math.random()*n);
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){let j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const rep=(c,n)=>Array(n).fill(c);
+
+let AC;
+function beep(f,d=.15,type='sine'){
+  try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();
+  const o=AC.createOscillator(),g=AC.createGain();
+  o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.16,AC.currentTime);
+  g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);
+  o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+d);}catch(e){}
+}
+const sndPlay=()=>{beep(660,.12);setTimeout(()=>beep(880,.14),90)};
+
+function googleLogin(){
+  sndPlay();
+  document.getElementById('login').style.display='none';
+  chat('النظام','أهلًا أحمد 👋 سجلت دخولك بجوجل');
+  msg('💬 أهلًا أحمد! دورك، العب أو اسحب');
 }
 
-class AppTheme {
-  static const Color background = Color(0xFF0D1117);
-  static const Color surface = Color(0xFF161B22);
-  static const Color surfaceAlt = Color(0xFF21262D);
-  static const Color border = Color(0xFF30363D);
-  static const Color primary = Color(0xFF1F6FEB);
-  static const Color primaryLight = Color(0xFF58A6FF);
-  static const Color success = Color(0xFF2EA043);
-  static const Color danger = Color(0xFFCF222E);
-  static const Color warning = Color(0xFFD29922);
-  static const Color textPrimary = Color(0xFFE6EDF3);
-  static const Color textMuted = Color(0xFF8B949E);
-
-  static ThemeData get dark => ThemeData(
-        useMaterial3: true,
-        brightness: Brightness.dark,
-        scaffoldBackgroundColor: background,
-        colorScheme: const ColorScheme.dark(
-          primary: primary,
-          secondary: primaryLight,
-          surface: surface,
-          error: danger,
-          onPrimary: Colors.white,
-          onSurface: textPrimary,
-        ),
-        appBarTheme: const AppBarTheme(
-          backgroundColor: background,
-          elevation: 0,
-          centerTitle: true,
-          titleTextStyle: TextStyle(
-            color: textPrimary,
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        floatingActionButtonTheme: const FloatingActionButtonThemeData(
-          backgroundColor: primary,
-          foregroundColor: Colors.white,
-        ),
-        inputDecorationTheme: InputDecorationTheme(
-          filled: true,
-          fillColor: surfaceAlt,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: border),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: border),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: primaryLight, width: 1.5),
-          ),
-        ),
-      );
-}
-
-class Task {
-  final String id;
-  String title;
-  bool done;
-  final DateTime createdAt;
-
-  Task({
-    required this.id,
-    required this.title,
-    this.done = false,
-    required this.createdAt,
-  });
-
-  Map<String, dynamic> toJson() => {
-        'id': id,
-        'title': title,
-        'done': done,
-        'createdAt': createdAt.toIso8601String(),
-      };
-
-  factory Task.fromJson(Map<String, dynamic> json) => Task(
-        id: json['id'] as String,
-        title: json['title'] as String,
-        done: json['done'] as bool? ?? false,
-        createdAt: DateTime.parse(json['createdAt'] as String),
-      );
-}
-
-class TaskMasterApp extends StatelessWidget {
-  const TaskMasterApp({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'cat bomb',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.dark,
-      home: const TaskHomePage(),
-    );
+let micStream=null;
+async function toggleMic(){
+  if(micStream){
+    micStream.getTracks().forEach(t=>t.stop());
+    micStream=null;
+    micBtn.textContent='🎤';
+    micBtn.classList.remove('speaking');
+    chat('أحمد','قفلت المايك 🔇');
+    return;
+  }
+  try{
+    micStream=await navigator.mediaDevices.getUserMedia({audio:true});
+    micBtn.textContent='🔴';
+    chat('أحمد','فتحت المايك 🎤 اتكلم وشوف المؤشر');
+    const ctx=new(window.AudioContext||window.webkitAudioContext)();
+    const analyser=ctx.createAnalyser();
+    ctx.createMediaStreamSource(micStream).connect(analyser);
+    const data=new Uint8Array(analyser.frequencyBinCount);
+    (function check(){
+      if(!micStream)return;
+      analyser.getByteFrequencyData(data);
+      const vol=data.reduce((a,b)=>a+b,0)/data.length;
+      micBtn.classList.toggle('speaking',vol>18);
+      requestAnimationFrame(check);
+    })();
+  }catch(e){
+    chat('النظام','المايك اترفض، اسمح بيه من المتصفح 🎤');
   }
 }
 
-enum TaskFilter { all, active, completed }
-
-class TaskHomePage extends StatefulWidget {
-  const TaskHomePage({super.key});
-
-  @override
-  State<TaskHomePage> createState() => _TaskHomePageState();
-}
-
-class _TaskHomePageState extends State<TaskHomePage>
-    with SingleTickerProviderStateMixin {
-  static const String _storageKey = 'klencod_tasks_v1';
-
-  final List<Task> _tasks = [];
-  final TextEditingController _searchController = TextEditingController();
-  TaskFilter _filter = TaskFilter.all;
-  String _searchQuery = '';
-  bool _loading = true;
-  late AnimationController _fadeController;
-
-  @override
-  void initState() {
-    super.initState();
-    _fadeController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 300),
-    );
-    _loadTasks();
-  }
-
-  @override
-  void dispose() {
-    _fadeController.dispose();
-    _searchController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _loadTasks() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final data = prefs.getString(_storageKey);
-      if (data != null && data.isNotEmpty) {
-        final list = jsonDecode(data) as List<dynamic>;
-        _tasks.clear();
-        _tasks.addAll(list.map((e) => Task.fromJson(e as Map<String, dynamic>)));
-      }
-    } catch (_) {}
-    setState(() => _loading = false);
-    _fadeController.forward();
-  }
-
-  Future<void> _saveTasks() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final data = jsonEncode(_tasks.map((t) => t.toJson()).toList());
-      await prefs.setString(_storageKey, data);
-    } catch (_) {}
-  }
-
-  void _addTask(String title) {
-    final trimmed = title.trim();
-    if (trimmed.isEmpty) return;
-    setState(() {
-      _tasks.insert(
-        0,
-        Task(
-          id: DateTime.now().microsecondsSinceEpoch.toString(),
-          title: trimmed,
-          createdAt: DateTime.now(),
-        ),
-      );
+function ask(title,options){
+  return new Promise(res=>{
+    document.getElementById('modalTitle').textContent=title;
+    const box=document.getElementById('modalBtns');
+    box.innerHTML='';
+    options.forEach(o=>{
+      const b=document.createElement('button');
+      b.textContent=o;
+      b.onclick=()=>{document.getElementById('modal').style.display='none';res(o)};
+      box.appendChild(b);
     });
-    _saveTasks();
-    HapticFeedback.lightImpact();
-    _showSnack('تمت إضافة المهمة', success: true);
-  }
-
-  void _toggleTask(Task task) {
-    setState(() => task.done = !task.done);
-    _saveTasks();
-    HapticFeedback.selectionClick();
-  }
-
-  void _deleteTask(Task task) {
-    final index = _tasks.indexOf(task);
-    if (index == -1) return;
-    setState(() => _tasks.removeAt(index));
-    _saveTasks();
-    _showSnack(
-      'تم حذف المهمة',
-      actionLabel: 'تراجع',
-      onAction: () {
-        setState(() => _tasks.insert(index, task));
-        _saveTasks();
-      },
-    );
-  }
-
-  void _clearCompleted() {
-    final completed = _tasks.where((t) => t.done).toList();
-    if (completed.isEmpty) {
-      _showSnack('لا توجد مهام مكتملة');
-      return;
+    document.getElementById('modal').style.display='flex';
+  });
+}
+function startGame(){
+  players=NAMES.map((name,i)=>({name,face:FACES[i],hand:[],alive:true}));
+  let pool=shuffle([
+    ...rep('هجوم',4),...rep('تخطي',4),...rep('معروف',4),...rep('خلط',4),
+    ...rep('نبوءة',5),...rep('لا',5),
+    ...CATS.flatMap(c=>rep(c,4)),
+    ...rep('إبطال',2)
+  ]);
+  players.forEach(p=>{
+    p.hand.push('إبطال');
+    for(let i=0;i<7;i++)p.hand.push(pool.pop());
+  });
+  deck=shuffle([...pool,...rep('قط ناري',3)]);
+  turn=0;selected=null;last='';busy=false;drawsNeeded=1;
+  document.getElementById('cat').textContent='😼';
+  document.getElementById('chat').innerHTML='';
+  chat('النظام','بدأت اللعبة 🎉 كل واحد معاه 8 كروت');
+  msg('💬 دورك! العب كروت زي ما تحب، وفي الآخر اسحب');
+  render();
+}
+function msg(t){document.getElementById('msg').textContent=t}
+function chat(name,t){
+  const c=document.getElementById('chat');
+  c.innerHTML+=`<div><b>${name}:</b> ${t}</div>`;
+  while(c.children.length>3)c.firstChild.remove();
+}
+function bubble(i,t){
+  const b=document.querySelector('#o'+i+' .bubble');
+  if(!b)return;b.textContent=t;b.style.display='block';
+  setTimeout(()=>b.style.display='none',2400);
+}
+function render(){
+  document.getElementById('coins').textContent=coins;
+  document.getElementById('deckN').textContent=deck.length;
+  document.getElementById('last').innerHTML=last?
+    CARDS[last].ic+'<small>'+last+'</small>':'✨<small>ابدأ اللعب</small>';
+  players.slice(1).forEach((p,i)=>{
+    const el=document.getElementById('o'+(i+1));
+    const old=el.querySelector('.bubble');
+    el.className='opp'+(turn===i+1?' turn':'');
+    el.innerHTML=`<div class="bubble"></div><div class="face">${p.alive?p.face:'💀'}</div><b>${p.name}</b><small>${p.alive?'🃏 '+p.hand.length:'طلع بره'}</small>`;
+    if(old&&old.style.display==='block'){
+      const b=el.querySelector('.bubble');b.textContent=old.textContent;b.style.display='block';
     }
-    showDialog(
-      context: context,
-      builder: (ctx) => _buildConfirmDialog(
-        ctx,
-        title: 'حذف المهام المكتملة',
-        message: 'سيتم حذف ${completed.length} مهمة مكتملة. لا يمكن التراجع.',
-        onConfirm: () {
-          setState(() => _tasks.removeWhere((t) => t.done));
-          _saveTasks();
-          Navigator.pop(ctx);
-          _showSnack('تم حذف ${completed.length} مهمة', success: true);
-        },
-      ),
-    );
+  });
+  const n=players[0].hand.length;
+  document.getElementById('hand').innerHTML=players[0].hand.map((c,i)=>{
+    const rot=(i-(n-1)/2)*6;
+    return `<div class="card ${selected===i?'sel':''}" style="background:${CARDS[c].bg};transform:rotate(${rot}deg)" onclick="selected=${i};beep(520,.07);render()"><span class="ic">${CARDS[c].ic}</span><b>${c}</b></div>`;
+  }).join('');
+  const my=turn===0&&players[0].alive&&!busy;
+  playBtn.disabled=!my||selected===null;
+  drawBtn.disabled=!my;
+}
+function nextAlive(f){let i=f;do{i=(i+1)%4}while(!players[i].alive);return i}
+function richest(except){
+  return players.filter(p=>p.alive&&p!==except&&p.hand.length)
+    .sort((a,b)=>b.hand.length-a.hand.length)[0];
+}
+async function winner(){
+  const a=players.filter(p=>p.alive);
+  if(a.length===1){
+    msg('🏆🎉 '+a[0].name+' كسب اللعبة!');
+    document.getElementById('cat').textContent='👑';
+    if(a[0]===players[0]){coins+=200;[523,659,784,1046].forEach((f,i)=>setTimeout(()=>beep(f,.22),i*150))}
+    render();
+    await wait(1600);
+    await ask('🏆 '+a[0].name+' كسب! تلعب تاني؟',['🔄 جولة تانية']);
+    startGame();
+    return true;
   }
-
-  void _showSnack(String message,
-      {String? actionLabel, VoidCallback? onAction, bool success = false}) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).clearSnackBars();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            Icon(
-              success ? Icons.check_circle_rounded : Icons.info_outline_rounded,
-              color: success ? AppTheme.success : AppTheme.textPrimary,
-              size: 20,
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                message,
-                style: const TextStyle(color: AppTheme.textPrimary),
-              ),
-            ),
-          ],
-        ),
-        backgroundColor: AppTheme.surfaceAlt,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        margin: const EdgeInsets.all(16),
-        duration: const Duration(seconds: 3),
-        action: actionLabel != null
-            ? SnackBarAction(
-                label: actionLabel,
-                textColor: AppTheme.primaryLight,
-                onPressed: onAction ?? () {},
-              )
-            : null,
-      ),
-    );
-  }
-
-  Widget _buildConfirmDialog(
-    BuildContext ctx, {
-    required String title,
-    required String message,
-    required VoidCallback onConfirm,
-  }) {
-    return AlertDialog(
-      backgroundColor: AppTheme.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      title: Text(title, style: const TextStyle(color: AppTheme.textPrimary)),
-      content: Text(message, style: const TextStyle(color: AppTheme.textMuted)),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(ctx),
-          child: const Text('إلغاء',
-              style: TextStyle(color: AppTheme.textMuted)),
-        ),
-        TextButton(
-          onPressed: onConfirm,
-          child: const Text('تأكيد',
-              style: TextStyle(
-                  color: AppTheme.danger, fontWeight: FontWeight.bold)),
-        ),
-      ],
-    );
-  }
-
-  void _openAddDialog() {
-    final controller = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppTheme.surface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: Row(
-          children: const [
-            Icon(Icons.add_task_rounded, color: AppTheme.primaryLight),
-            SizedBox(width: 10),
-            Text('مهمة جديدة',
-                style: TextStyle(color: AppTheme.textPrimary)),
-          ],
-        ),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          textInputAction: TextInputAction.done,
-          onSubmitted: (v) {
-            _addTask(v);
-            Navigator.pop(ctx);
-          },
-          decoration: const InputDecoration(
-            hintText: 'اكتب المهمة...',
-            prefixIcon: Icon(Icons.edit_rounded),
-          ),
-          style: const TextStyle(color: AppTheme.textPrimary),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('إلغاء',
-                style: TextStyle(color: AppTheme.textMuted)),
-          ),
-          FilledButton(
-            onPressed: () {
-              _addTask(controller.text);
-              Navigator.pop(ctx);
-            },
-            style: FilledButton.styleFrom(backgroundColor: AppTheme.primary),
-            child: const Text('إضافة'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  List<Task> get _visibleTasks {
-    Iterable<Task> result = _tasks;
-    if (_filter == TaskFilter.active) {
-      result = result.where((t) => !t.done);
-    } else if (_filter == TaskFilter.completed) {
-      result = result.where((t) => t.done);
+  return false;
+}
+async function draw(p){
+  beep(440,.12,'triangle');
+  const c=deck.pop();
+  if(c==='قط ناري'){
+    const d=p.hand.indexOf('إبطال');
+    if(d>-1){
+      p.hand.splice(d,1);last='إبطال';render();
+      msg('💣 '+p.name+' سحب القط الناري وأبطله! 🧯');beep(980,.25);
+      await wait(700);
+      if(p===players[0]){
+        const where=await ask('💣 تحط القنبلة فين في الكومة؟',['على الوش 😈','في النص','تحت خالص','عشوائي']);
+        if(where.startsWith('على'))deck.push(c);
+        else if(where==='في النص')deck.splice(Math.floor(deck.length/2),0,c);
+        else if(where.startsWith('تحت'))deck.unshift(c);
+        else deck.splice(rnd(deck.length+1),0,c);
+        chat('أحمد','رجعت القنبلة للكومة 😏');
+      }else deck.splice(rnd(deck.length+1),0,c);
+    }else{
+      p.alive=false;beep(70,.7,'sawtooth');
+      msg('💥 بوووم! '+p.name+' انفجر وطلع بره!');
+      chat('النظام','💥 '+p.name+' انفجر!');
+      const b=document.getElementById('boom');b.style.display='flex';
+      await wait(1150);b.style.display='none';
     }
-    if (_searchQuery.isNotEmpty) {
-      final q = _searchQuery.toLowerCase();
-      result = result.where((t) => t.title.toLowerCase().contains(q));
+  }else{p.hand.push(c);msg('🃏 '+p.name+' سحب كارت')}
+  render();
+}
+async function playCard(p,card){
+  sndPlay();last=card;
+  if(CATS.includes(card)){
+    p.hand.splice(p.hand.indexOf(card),1);
+    p.hand.splice(p.hand.indexOf(card),1);
+    const t=richest(p);
+    if(t&&t.hand.length)p.hand.push(t.hand.splice(rnd(t.hand.length),1)[0]);
+    msg('🐱🐱 '+p.name+' لعب جوز '+card+' وسرق كارت من '+(t?t.name:''));
+    render();return null;
+  }
+  p.hand.splice(p.hand.indexOf(card),1);
+  if(card==='خلط'){shuffle(deck);msg('🔀 '+p.name+' خلط الكومة')}
+  else if(card==='نبوءة')msg(p===players[0]?'🔮 اللي جاي: '+deck.slice(-3).reverse().join(' ، '):'🔮 '+p.name+' شاف اللي جاي');
+  else if(card==='معروف'){
+    const t=richest(p);
+    if(t&&t.hand.length){
+      const weak=t.hand.find(c=>CATS.includes(c))||t.hand[rnd(t.hand.length)];
+      t.hand.splice(t.hand.indexOf(weak),1);p.hand.push(weak);
+      msg('🙏 '+t.name+' ادى كارت لـ '+p.name);
     }
-    return result.toList();
   }
-
-  @override
-  Widget build(BuildContext context) {
-    if (_loading) {
-      return const Scaffold(
-        body: Center(
-          child: CircularProgressIndicator(color: AppTheme.primaryLight),
-        ),
-      );
+  else if(card==='تخطي'){msg('⏭️ '+p.name+' تخطى');render();return 'skip'}
+  else if(card==='هجوم'){msg('⚔️ '+p.name+' هاجم! اللي بعده يلعب دورين');render();return 'attack'}
+  render();return null;
+}
+async function maybeNope(bot,card){
+  if(!players[0].alive||!players[0].hand.includes('لا'))return false;
+  if(!['هجوم','معروف'].includes(card)&&!CATS.includes(card))return false;
+  const ans=await ask('🚫 '+bot.name+' لعب '+card+'! تستخدم كارت لا؟',['🚫 لا!','سيبه يعدي']);
+  if(ans==='سيبه يعدي')return false;
+  players[0].hand.splice(players[0].hand.indexOf('لا'),1);
+  last='لا';msg('🚫 قلت لا! اتلغى لعب '+bot.name);beep(300,.25,'square');render();
+  await wait(900);
+  if(bot.hand.includes('لا')&&Math.random()<.4){
+    bot.hand.splice(bot.hand.indexOf('لا'),1);
+    msg('🚫 '+bot.name+' قال لا على اللا بتاعتك! اللعب هيكمل');
+    chat(bot.name,'لا على لا 😎');render();await wait(1000);
+    return false;
+  }
+  return true;
+}
+async function botsLoop(){
+  busy=true;render();
+  while(turn!==0&&players[0].alive){
+    const bot=players[turn];
+    let ended=false,nextDraws=1;
+    while(!ended&&bot.alive){
+      await wait(1300);
+      if(Math.random()<.4){const t=TALK[rnd(TALK.length)];bubble(turn,t);chat(bot.name,t)}
+      const pair=CATS.find(c=>bot.hand.filter(x=>x===c).length>=2);
+      const playable=bot.hand.filter(c=>!['إبطال','لا'].includes(c)&&!CATS.includes(c));
+      let card=null;
+      if(pair&&Math.random()<.7)card=pair;
+      else if(playable.length&&Math.random()<.55)card=playable[rnd(playable.length)];
+      if(card){
+        const noped=await maybeNope(bot,card);
+        if(noped){
+          bot.hand.splice(bot.hand.indexOf(card),1);
+          if(CATS.includes(card))bot.hand.splice(bot.hand.indexOf(card),1);
+          last=card;render();
+        }else{
+          const r=await playCard(bot,card);
+          await wait(1000);
+          if(r==='skip'){
+            drawsNeeded--;
+            if(drawsNeeded<=0)ended=true;
+            else msg('⏭️ لسه على '+bot.name+' دور كمان');
+          }
+          if(r==='attack'){nextDraws=drawsNeeded+1;ended=true}
+        }
+        if(ended)break;
+        continue;
+      }
+      await draw(bot);await wait(700);
+      drawsNeeded--;
+      if(drawsNeeded<=0)ended=true;
+      else msg('⚔️ لسه على '+bot.name+' سحبة كمان');
+      if(await winner()){busy=false;return}
     }
-
-    final visible = _visibleTasks;
-    final total = _tasks.length;
-    final completed = _tasks.where((t) => t.done).length;
-    final active = total - completed;
-    final progress = total == 0 ? 0.0 : completed / total;
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('cat bomb'),
-        actions: [
-          if (completed > 0)
-            IconButton(
-              tooltip: 'حذف المكتملة',
-              icon: const Icon(Icons.delete_sweep_rounded),
-              onPressed: _clearCompleted,
-            ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _openAddDialog,
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('مهمة جديدة',
-            style: TextStyle(fontWeight: FontWeight.bold)),
-      ),
-      body: Column(
-        children: [
-          _buildHeader(total, completed, active, progress),
-          _buildSearchBar(),
-          _buildFilters(total, active, completed),
-          Expanded(
-            child: visible.isEmpty
-                ? _buildEmptyState()
-                : _buildTaskList(visible),
-          ),
-        ],
-      ),
-    );
+    if(await winner()){busy=false;return}
+    drawsNeeded=nextDraws;
+    turn=nextAlive(turn);render();
   }
-
-  Widget _buildHeader(int total, int completed, int active, double progress) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-      child: Container(
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [Color(0xFF1F6FEB), Color(0xFF0D419D)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          borderRadius: BorderRadius.circular(20),
-          boxShadow: [
-            BoxShadow(
-              color: AppTheme.primary.withOpacity(0.3),
-              blurRadius: 16,
-              offset: const Offset(0, 6),
-            ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Icon(Icons.task_alt_rounded,
-                    color: Colors.white, size: 28),
-                const SizedBox(width: 10),
-                Text(
-                  total == 0 ? 'لا توجد مهام بعد' : 'مهامك',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                _statChip('الإجمالي', total, Colors.white),
-                _statChip('نشطة', active, AppTheme.warning),
-                _statChip('مكتملة', completed, AppTheme.success),
-              ],
-            ),
-            const SizedBox(height: 16),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: TweenAnimationBuilder<double>(
-                tween: Tween(begin: 0, end: progress),
-                duration: const Duration(milliseconds: 600),
-                builder: (_, value, __) => LinearProgressIndicator(
-                  value: value,
-                  minHeight: 8,
-                  backgroundColor: Colors.white24,
-                  valueColor:
-                      const AlwaysStoppedAnimation<Color>(Colors.white),
-                ),
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              '${(progress * 100).toStringAsFixed(0)}% إنجاز',
-              style: const TextStyle(color: Colors.white70, fontSize: 12),
-            ),
-          ],
-        ),
-      ),
-    );
+  busy=false;
+  if(players[0].alive)msg(drawsNeeded>1?'⚔️ اتهاجمت! عليك '+drawsNeeded+' أدوار':'💬 دورك! العب أو اسحب');
+  render();
+}
+async function myDraw(){
+  busy=true;render();
+  await draw(players[0]);await wait(700);
+  drawsNeeded--;busy=false;
+  if(await winner())return;
+  if(drawsNeeded>0){msg('⚔️ لسه عليك دور كمان، العب أو اسحب');render();return}
+  drawsNeeded=1;turn=nextAlive(turn);render();
+  botsLoop();
+}
+async function myPlay(){
+  const card=players[0].hand[selected];
+  if(card==='إبطال'){msg('🧯 الإبطال بيشتغل لما تسحب القط الناري');return}
+  if(card==='لا'){msg('🚫 اللا بتتلعب لما حد يلعب ضدك');return}
+  if(CATS.includes(card)&&players[0].hand.filter(c=>c===card).length<2){
+    msg('🐱 كارت القط لازم جوزين زيه عشان تسرق');return;
   }
-
-  Widget _statChip(String label, int value, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.15),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Column(
-        children: [
-          Text(
-            '$value',
-            style: TextStyle(
-              color: color,
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          Text(
-            label,
-            style: const TextStyle(color: Colors.white70, fontSize: 11),
-          ),
-        ],
-      ),
-    );
+  selected=null;
+  const r=await playCard(players[0],card);
+  if(r==='skip'){
+    drawsNeeded--;await wait(800);
+    if(drawsNeeded>0){msg('⏭️ لسه عليك دور كمان');render();return}
+    drawsNeeded=1;turn=nextAlive(turn);render();botsLoop();
   }
-
-  Widget _buildSearchBar() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: TextField(
-        controller: _searchController,
-        onChanged: (v) => setState(() => _searchQuery = v),
-        style: const TextStyle(color: AppTheme.textPrimary),
-        decoration: InputDecoration(
-          hintText: 'بحث في المهام...',
-          prefixIcon: const Icon(Icons.search_rounded,
-              color: AppTheme.textMuted),
-          suffixIcon: _searchQuery.isNotEmpty
-              ? IconButton(
-                  icon: const Icon(Icons.clear_rounded,
-                      color: AppTheme.textMuted),
-                  onPressed: () {
-                    _searchController.clear();
-                    setState(() => _searchQuery = '');
-                  },
-                )
-              : null,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildFilters(int total, int active, int completed) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      child: Row(
-        children: [
-          _filterChip('الكل', TaskFilter.all, total),
-          const SizedBox(width: 8),
-          _filterChip('نشطة', TaskFilter.active, active),
-          const SizedBox(width: 8),
-          _filterChip('مكتملة', TaskFilter.completed, completed),
-        ],
-      ),
-    );
-  }
-
-  Widget _filterChip(String label, TaskFilter filter, int count) {
-    final selected = _filter == filter;
-    return Expanded(
-      child: GestureDetector(
-        onTap: () => setState(() => _filter = filter),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          decoration: BoxDecoration(
-            color: selected ? AppTheme.primary : AppTheme.surfaceAlt,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: selected ? AppTheme.primaryLight : AppTheme.border,
-            ),
-          ),
-          child: Column(
-            children: [
-              Text(
-                '$count',
-                style: TextStyle(
-                  color: selected ? Colors.white : AppTheme.textPrimary,
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              Text(
-                label,
-                style: TextStyle(
-                  color: selected ? Colors.white70 : AppTheme.textMuted,
-                  fontSize: 11,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTaskList(List<Task> visible) {
-    return FadeTransition(
-      opacity: _fadeController,
-      child: ListView.builder(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 100),
-        itemCount: visible.length,
-        itemBuilder: (context, index) {
-          final task = visible[index];
-          return _buildTaskItem(task);
-        },
-      ),
-    );
-  }
-
-  Widget _buildTaskItem(Task task) {
-    return Dismissible(
-      key: ValueKey(task.id),
-      direction: DismissDirection.endToStart,
-      background: Container(
-        margin: const EdgeInsets.symmetric(vertical: 4),
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        decoration: BoxDecoration(
-          color: AppTheme.danger,
-          borderRadius: BorderRadius.circular(14),
-        ),
-        alignment: Alignment.centerRight,
-        child: const Icon(Icons.delete_rounded,
-            color: Colors.white, size: 26),
-      ),
-      confirmDismiss: (_) async {
-        _deleteTask(task);
-        return false;
-      },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 250),
-        margin: const EdgeInsets.symmetric(vertical: 4),
-        decoration: BoxDecoration(
-          color: AppTheme.surface,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: task.done
-                ? AppTheme.success.withOpacity(0.4)
-                : AppTheme.border,
-          ),
-        ),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(14),
-            onTap: () => _toggleTask(task),
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Row(
-                children: [
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 250),
-                    width: 26,
-                    height: 26,
-                    decoration: BoxDecoration(
-                      color: task.done
-                          ? AppTheme.success
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: task.done
-                            ? AppTheme.success
-                            : AppTheme.textMuted,
-                        width: 2,
-                      ),
-                    ),
-                    child: task.done
-                        ? const Icon(Icons.check_rounded,
-                            color: Colors.white, size: 18)
-                        : null,
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          task.title,
-                          style: TextStyle(
-                            color: task.done
-                                ? AppTheme.textMuted
-                                : AppTheme.textPrimary,
-                            fontSize: 15,
-                            decoration: task.done
-                                ? TextDecoration.lineThrough
-                                : null,
-                            decorationColor: AppTheme.textMuted,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          _formatDate(task.createdAt),
-                          style: const TextStyle(
-                            color: AppTheme.textMuted,
-                            fontSize: 11,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'حذف',
-                    icon: const Icon(Icons.delete_outline_rounded,
-                        color: AppTheme.textMuted),
-                    onPressed: () => _deleteTask(task),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  String _formatDate(DateTime date) {
-    final now = DateTime.now();
-    final diff = now.difference(date);
-    if (diff.inMinutes < 1) return 'الآن';
-    if (diff.inHours < 1) return 'منذ ${diff.inMinutes} دقيقة';
-    if (diff.inDays < 1) return 'منذ ${diff.inHours} ساعة';
-    if (diff.inDays == 1) return 'أمس';
-    return 'منذ ${diff.inDays} يوم';
-  }
-
-  Widget _buildEmptyState() {
-    final String message;
-    final IconData icon;
-    if (_searchQuery.isNotEmpty) {
-      message = 'لا توجد نتائج للبحث';
-      icon = Icons.search_off_rounded;
-    } else if (_filter == TaskFilter.completed) {
-      message = 'لا توجد مهام مكتملة بعد';
-      icon = Icons.check_circle_outline_rounded;
-    } else if (_filter == TaskFilter.active) {
-      message = 'كل المهام مكتملة!';
-      icon = Icons.celebration_rounded;
-    } else {
-      message = 'ابدأ بإضافة مهمتك الأولى';
-      icon = Icons.playlist_add_rounded;
-    }
-
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: AppTheme.surfaceAlt,
-              shape: BoxShape.circle,
-              border: Border.all(color: AppTheme.border),
-            ),
-            child: Icon(icon, size: 56, color: AppTheme.primaryLight),
-          ),
-          const SizedBox(height: 20),
-          Text(
-            message,
-            style: const TextStyle(
-              color: AppTheme.textMuted,
-              fontSize: 15,
-            ),
-          ),
-          const SizedBox(height: 6),
-          const Text(
-            'استخدم الزر أدناه للبدء',
-            style: TextStyle(color: AppTheme.textMuted, fontSize: 12),
-          ),
-        ],
-      ),
-    );
+  if(r==='attack'){
+    const nd=drawsNeeded+1;await wait(800);
+    drawsNeeded=nd;turn=nextAlive(turn);render();botsLoop();
   }
 }
+function gift(){
+  if(coins<10){msg('🪙 عملاتك خلصت!');return}
+  coins-=10;render();sndPlay();
+  for(let i=0;i<14;i++){
+    const h=document.createElement('div');
+    h.className='heart';h.textContent=['❤️','💖','🌹','✨'][rnd(4)];
+    h.style.left=(15+rnd(70))+'%';h.style.animationDelay=(i*.09)+'s';
+    document.body.appendChild(h);setTimeout(()=>h.remove(),2600);
+  }
+  chat('أحمد','بعت هدية 🎁');
+  setTimeout(()=>bubble(1+rnd(3),'شكرًا على الهدية ❤️'),900);
+}
+startGame();
+</script>
+</body>
+</html>
