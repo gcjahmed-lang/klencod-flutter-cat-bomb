@@ -53,7 +53,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final ref = FirebaseFirestore.instance.collection('users').doc(uid);
     final snap = await ref.get();
     if (!snap.exists) {
-      await ref.set({'name': name, 'coins': 100, 'createdAt': FieldValue.serverTimestamp()});
+      await ref.set({'name': name, 'coins': 100, 'gifts': {}, 'createdAt': FieldValue.serverTimestamp()});
     }
     return uid!;
   }
@@ -176,22 +176,26 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFF7ED6DF),
       body: SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
-          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          child: Column(children: [
+            const SizedBox(height: 20),
             if (uid != null)
               StreamBuilder<DocumentSnapshot>(
                 stream: FirebaseFirestore.instance.collection('users').doc(uid).snapshots(),
                 builder: (context, snap) {
                   final coins = (snap.data?.data() as Map<String, dynamic>?)?['coins'] ?? 0;
-                  return Row(mainAxisSize: MainAxisSize.min, children: [
+                  return Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
                       child: Text('🪙 $coins', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
                     ),
-                    const SizedBox(width: 8),
                     FilledButton(onPressed: buyCoins, child: const Text('اشتري كوينز')),
+                    FilledButton(
+                      onPressed: () => Navigator.push(context,
+                        MaterialPageRoute(builder: (_) => GiftShopScreen(uid: uid!))),
+                      child: const Text('🎁 الهدايا')),
                   ]);
                 },
               ),
@@ -219,7 +223,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: const Text('دخول غرفة', style: TextStyle(fontSize: 20)))),
             const SizedBox(height: 16),
             TextButton(onPressed: openAdmin, child: const Text('👑 الأدمن')),
-            const Spacer(),
+            const SizedBox(height: 30),
             const Text('Designed & Programmed by Ahmed Osman',
               style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.black54)),
             GestureDetector(
@@ -232,6 +236,87 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ]),
         ),
+      ),
+    );
+  }
+}
+
+class GiftShopScreen extends StatelessWidget {
+  final String uid;
+  const GiftShopScreen({super.key, required this.uid});
+
+  static const gifts = [
+    ('🌹', 'وردة', 'rose', 10),
+    ('❤️', 'قلب', 'heart', 25),
+    ('🐟', 'سمكة', 'fish', 50),
+    ('👑', 'تاج', 'crown', 100),
+    ('💣', 'قنبلة دهب', 'goldbomb', 500),
+  ];
+
+  Future<void> buy(BuildContext context, String key, String label, int price) async {
+    final ref = FirebaseFirestore.instance.collection('users').doc(uid);
+    try {
+      await FirebaseFirestore.instance.runTransaction((tx) async {
+        final snap = await tx.get(ref);
+        final data = snap.data() ?? {};
+        final coins = (data['coins'] ?? 0) as int;
+        if (coins < price) throw 'كوينزك مش مكفية';
+        final myGifts = Map<String, dynamic>.from(data['gifts'] ?? {});
+        myGifts[key] = (myGifts[key] ?? 0) + 1;
+        tx.update(ref, {'coins': coins - price, 'gifts': myGifts});
+      });
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('اشتريت $label 🎉')));
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.toString())));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('🎁 محل الهدايا')),
+      body: StreamBuilder<DocumentSnapshot>(
+        stream: FirebaseFirestore.instance.collection('users').doc(uid).snapshots(),
+        builder: (context, snap) {
+          final data = snap.data?.data() as Map<String, dynamic>? ?? {};
+          final coins = data['coins'] ?? 0;
+          final myGifts = Map<String, dynamic>.from(data['gifts'] ?? {});
+          return Column(children: [
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text('🪙 رصيدك: $coins',
+                style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+            ),
+            Expanded(
+              child: GridView.count(
+                crossAxisCount: 2,
+                padding: const EdgeInsets.all(16),
+                mainAxisSpacing: 12,
+                crossAxisSpacing: 12,
+                children: gifts.map((g) {
+                  final owned = myGifts[g.$3] ?? 0;
+                  return Card(
+                    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      Text(g.$1, style: const TextStyle(fontSize: 50)),
+                      Text(g.$2, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                      if (owned > 0) Text('عندك: $owned'),
+                      const SizedBox(height: 8),
+                      FilledButton(
+                        onPressed: () => buy(context, g.$3, g.$2, g.$4),
+                        child: Text('🪙 ${g.$4}')),
+                    ]),
+                  );
+                }).toList(),
+              ),
+            ),
+          ]);
+        },
       ),
     );
   }
@@ -259,12 +344,13 @@ class AdminScreen extends StatelessWidget {
             itemCount: docs.length,
             itemBuilder: (context, i) {
               final d = docs[i].data() as Map<String, dynamic>;
+              final gifts = Map<String, dynamic>.from(d['gifts'] ?? {});
               return Card(
                 margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 child: ListTile(
                   leading: const Text('🐱', style: TextStyle(fontSize: 28)),
                   title: Text(d['name']?.toString() ?? 'لاعب'),
-                  subtitle: Text('🪙 ${d['coins'] ?? 0}'),
+                  subtitle: Text('🪙 ${d['coins'] ?? 0}   🎁 $gifts'),
                   trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                     IconButton(onPressed: () => changeCoins(docs[i].id, -10),
                       icon: const Icon(Icons.remove_circle, color: Colors.red)),
