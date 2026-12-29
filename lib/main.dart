@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'game_screen.dart';
 
 const adminPassword = '01100536612';
@@ -47,34 +48,57 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<String> signIn() async {
-    if (uid != null) return uid!;
-    final cred = await FirebaseAuth.instance.signInAnonymously();
-    uid = cred.user!.uid;
+    final user = FirebaseAuth.instance.currentUser;
+    if (user != null) { uid = user.uid; }
+    else {
+      final cred = await FirebaseAuth.instance.signInAnonymously();
+      uid = cred.user!.uid;
+    }
     final ref = FirebaseFirestore.instance.collection('users').doc(uid);
     final snap = await ref.get();
     if (!snap.exists) {
-      await ref.set({'name': name, 'coins': 100, 'gifts': {}, 'createdAt': FieldValue.serverTimestamp()});
+      await ref.set({'name': 'لاعب', 'coins': 100, 'gifts': {},
+        'createdAt': FieldValue.serverTimestamp()});
     }
     return uid!;
   }
 
-  String get name => nameCtrl.text.trim().isEmpty ? 'لاعب' : nameCtrl.text.trim();
+  String get name => nameCtrl.text.trim();
+  String get playerCode => uid == null ? '' : uid!.substring(0, 6).toUpperCase();
+
+  bool checkName() {
+    if (name.isEmpty) { showMsg('اكتب اسمك الأول'); return false; }
+    return true;
+  }
+
+  Future<Map<String, dynamic>> myGifts(String id) async {
+    final snap = await FirebaseFirestore.instance.collection('users').doc(id).get();
+    return Map<String, dynamic>.from(snap.data()?['gifts'] ?? {});
+  }
 
   Future<void> saveName(String id) async {
     await FirebaseFirestore.instance.collection('users').doc(id).update({'name': name});
   }
 
   Future<void> createRoom() async {
+    if (!checkName()) return;
     setState(() => busy = true);
     try {
       final id = await signIn();
       await saveName(id);
-      final code = (1000 + Random().nextInt(9000)).toString();
+      final gifts = await myGifts(id);
+      String code;
+      while (true) {
+        code = (1000 + Random().nextInt(9000)).toString();
+        final exists = await FirebaseFirestore.instance
+            .collection('rooms').doc(code).get();
+        if (!exists.exists) break;
+      }
       await FirebaseFirestore.instance.collection('rooms').doc(code).set({
         'host': id,
         'status': 'waiting',
         'createdAt': FieldValue.serverTimestamp(),
-        'players': {id: {'name': name, 'alive': true, 'hand': <String>[]}},
+        'players': {id: {'name': name, 'alive': true, 'hand': <String>[], 'gifts': gifts}},
         'order': [id],
         'deck': <String>[],
         'discard': <String>[],
@@ -93,12 +117,14 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> joinRoom() async {
+    if (!checkName()) return;
     final code = codeCtrl.text.trim();
     if (code.length != 4) { showMsg('اكتب رمز الغرفة 4 أرقام'); return; }
     setState(() => busy = true);
     try {
       final id = await signIn();
       await saveName(id);
+      final gifts = await myGifts(id);
       final ref = FirebaseFirestore.instance.collection('rooms').doc(code);
       final snap = await ref.get();
       if (!snap.exists) { showMsg('الغرفة دي مش موجودة'); }
@@ -108,7 +134,7 @@ class _HomeScreenState extends State<HomeScreen> {
         if (players.length >= 6 && !players.containsKey(id)) {
           showMsg('الغرفة مليانة، آخرها 6 لاعبين');
         } else {
-          players[id] = {'name': name, 'alive': true, 'hand': <String>[]};
+          players[id] = {'name': name, 'alive': true, 'hand': <String>[], 'gifts': gifts};
           final order = List<String>.from(data['order'] ?? []);
           if (!order.contains(id)) order.add(id);
           await ref.update({'players': players, 'order': order});
@@ -130,12 +156,12 @@ class _HomeScreenState extends State<HomeScreen> {
       context: context,
       builder: (_) => AlertDialog(
         title: const Text('🪙 شراء كوينز'),
-        content: const Text(
+        content: Text(
           'حوّل على رقم الكاش ده:\n\n$cashNumber\n\n'
           '100 كوين = 10 جنيه\n'
           '550 كوين = 50 جنيه\n'
           '1200 كوين = 100 جنيه\n\n'
-          'بعد التحويل ابعت سكرين شوت للأدمن وهو هيزودلك الكوينز'),
+          'بعد التحويل ابعت سكرين شوت للأدمن مع كودك: $playerCode'),
         actions: [
           TextButton(
             onPressed: () {
@@ -147,6 +173,39 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       ),
     );
+  }
+
+  Future<void> openAccount() async {
+    try {
+      final googleUser = await GoogleSignIn().signIn();
+      if (googleUser == null) return;
+      final googleAuth = await googleUser.authentication;
+      final credential = GoogleAuthProvider.credential(
+        accessToken: googleAuth.accessToken,
+        idToken: googleAuth.idToken,
+      );
+      final user = FirebaseAuth.instance.currentUser;
+      if (user != null && user.isAnonymous) {
+        try {
+          await user.linkWithCredential(credential);
+          showMsg('حسابك اتربط بجوجل ✅');
+        } on FirebaseAuthException catch (e) {
+          if (e.code == 'credential-already-in-use') {
+            final cred = await FirebaseAuth.instance.signInWithCredential(credential);
+            uid = cred.user!.uid;
+            await signIn();
+            showMsg('دخلت بحساب جوجل ✅');
+          } else {
+            rethrow;
+          }
+        }
+      } else {
+        showMsg('انت داخل بجوجل أصلاً ✅');
+      }
+      if (mounted) setState(() {});
+    } catch (e) {
+      showMsg('حصلت مشكلة: $e');
+    }
   }
 
   Future<void> openAdmin() async {
@@ -164,11 +223,29 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       ),
     );
-    if (ok == true && mounted) {
-      Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminScreen()));
-    } else if (ok == false) {
-      showMsg('كلمة السر غلط');
+    if (ok != true) {
+      if (ok == false) showMsg('كلمة السر غلط');
+      return;
     }
+    final id = await signIn();
+    final adminSnap = await FirebaseFirestore.instance
+        .collection('admins').doc(id).get();
+    if (!mounted) return;
+    if (adminSnap.exists) {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminScreen()));
+    } else {
+      Clipboard.setData(ClipboardData(text: id));
+      showMsg('حسابك مش أدمن لسه، الـ ID بتاعك اتنسخ: $id');
+    }
+  }
+
+  String giftsText(Map<String, dynamic> gifts) {
+    const icons = {'rose': '🌹', 'heart': '❤️', 'fish': '🐟',
+      'crown': '👑', 'goldbomb': '💣'};
+    return gifts.entries
+        .where((e) => (e.value as num) > 0)
+        .map((e) => '${icons[e.key] ?? '🎁'}x${e.value}')
+        .join('  ');
   }
 
   @override
@@ -184,18 +261,34 @@ class _HomeScreenState extends State<HomeScreen> {
               StreamBuilder<DocumentSnapshot>(
                 stream: FirebaseFirestore.instance.collection('users').doc(uid).snapshots(),
                 builder: (context, snap) {
-                  final coins = (snap.data?.data() as Map<String, dynamic>?)?['coins'] ?? 0;
-                  return Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
-                      child: Text('🪙 $coins', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+                  final data = snap.data?.data() as Map<String, dynamic>? ?? {};
+                  final coins = data['coins'] ?? 0;
+                  final gifts = Map<String, dynamic>.from(data['gifts'] ?? {});
+                  return Column(children: [
+                    Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+                        child: Text('🪙 $coins', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+                      ),
+                      FilledButton(onPressed: buyCoins, child: const Text('اشتري كوينز')),
+                      FilledButton(
+                        onPressed: () => Navigator.push(context,
+                          MaterialPageRoute(builder: (_) => GiftShopScreen(uid: uid!))),
+                        child: const Text('🎁 الهدايا')),
+                      FilledButton(onPressed: openAccount, child: const Text('👤 دخول بجوجل')),
+                    ]),
+                    const SizedBox(height: 8),
+                    GestureDetector(
+                      onTap: () {
+                        Clipboard.setData(ClipboardData(text: playerCode));
+                        showMsg('كودك اتنسخ');
+                      },
+                      child: Text('كودك: $playerCode',
+                        style: const TextStyle(fontWeight: FontWeight.bold)),
                     ),
-                    FilledButton(onPressed: buyCoins, child: const Text('اشتري كوينز')),
-                    FilledButton(
-                      onPressed: () => Navigator.push(context,
-                        MaterialPageRoute(builder: (_) => GiftShopScreen(uid: uid!))),
-                      child: const Text('🎁 الهدايا')),
+                    if (giftsText(gifts).isNotEmpty)
+                      Text(giftsText(gifts), style: const TextStyle(fontSize: 20)),
                   ]);
                 },
               ),
@@ -345,11 +438,12 @@ class AdminScreen extends StatelessWidget {
             itemBuilder: (context, i) {
               final d = docs[i].data() as Map<String, dynamic>;
               final gifts = Map<String, dynamic>.from(d['gifts'] ?? {});
+              final code = docs[i].id.substring(0, 6).toUpperCase();
               return Card(
                 margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 child: ListTile(
                   leading: const Text('🐱', style: TextStyle(fontSize: 28)),
-                  title: Text(d['name']?.toString() ?? 'لاعب'),
+                  title: Text('${d['name'] ?? 'لاعب'}  ($code)'),
                   subtitle: Text('🪙 ${d['coins'] ?? 0}   🎁 $gifts'),
                   trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                     IconButton(onPressed: () => changeCoins(docs[i].id, -10),
@@ -399,6 +493,16 @@ class LobbyScreen extends StatelessWidget {
     });
   }
 
+  String giftsText(dynamic gifts) {
+    const icons = {'rose': '🌹', 'heart': '❤️', 'fish': '🐟',
+      'crown': '👑', 'goldbomb': '💣'};
+    final map = Map<String, dynamic>.from(gifts ?? {});
+    return map.entries
+        .where((e) => (e.value as num) > 0)
+        .map((e) => '${icons[e.key] ?? '🎁'}x${e.value}')
+        .join('  ');
+  }
+
   @override
   Widget build(BuildContext context) {
     final ref = FirebaseFirestore.instance.collection('rooms').doc(roomId);
@@ -423,9 +527,15 @@ class LobbyScreen extends StatelessWidget {
               Text('رمز الغرفة: $roomId', style: const TextStyle(fontSize: 30, fontWeight: FontWeight.bold)),
               const Text('ابعت الرمز لصحابك عشان يدخلوا'),
               const SizedBox(height: 24),
-              ...players.values.map((p) => ListTile(
-                leading: const Text('🐱', style: TextStyle(fontSize: 28)),
-                title: Text((p as Map)['name'].toString()))),
+              ...players.values.map((p) {
+                final player = Map<String, dynamic>.from(p as Map);
+                final gifts = giftsText(player['gifts']);
+                return ListTile(
+                  leading: const Text('🐱', style: TextStyle(fontSize: 28)),
+                  title: Text(player['name'].toString()),
+                  subtitle: gifts.isEmpty ? null : Text(gifts),
+                );
+              }),
               const Spacer(),
               if (isHost)
                 SizedBox(width: double.infinity, height: 55,

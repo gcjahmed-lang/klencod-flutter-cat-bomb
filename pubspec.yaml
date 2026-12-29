@@ -1,25 +1,26 @@
-name: cat_bomb
-description: Cat Bomb game
+name: exploding_kittens
+description: "قنبلة القط"
 publish_to: 'none'
 version: 1.0.0+1
 
 environment:
-  sdk: '>=3.0.0 <4.0.0'
+  sdk: ^3.5.0
 
 dependencies:
   flutter:
     sdk: flutter
-  cupertino_icons: any
+  cupertino_icons: ^1.0.8
   firebase_core: any
   firebase_auth: any
-  google_sign_in: any
   cloud_firestore: any
+  google_sign_in: any
   zego_uikit_prebuilt_live_audio_room: any
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  flutter_lints: any
+  flutter_lints: ^4.0.0
+  flutter_launcher_icons: ^0.14.3
 
 flutter:
   uses-material-design: true
