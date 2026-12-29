@@ -58,6 +58,6 @@ flutter {
 
 tasks.named('preBuild') {
     doFirst {
-        delete file('src/main/res/drawable/ic_launcher.xml')
+        delete file('src/main/res/drawable/ic_launcher.png')
     }
 }
