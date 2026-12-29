@@ -25,6 +25,12 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-gradle-
 
+      - name: Keep same signing key
+        uses: actions/cache@v5
+        with:
+          path: ~/.android/debug.keystore
+          key: catbomb-debug-keystore-v1
+
       - name: Setup Java 17
         uses: actions/setup-java@v5
         with:
@@ -40,6 +46,11 @@ jobs:
 
       - name: Get dependencies
         run: flutter pub get
+
+      - name: Print SHA fingerprints
+        run: |
+          cd android
+          ./gradlew signingReport | grep -E "Variant:|SHA1:|SHA-256:" || true
 
       - name: Build APK
         run: flutter build apk --release
