@@ -44,23 +44,62 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    signIn().then((_) { if (mounted) setState(() {}); });
+    FirebaseAuth.instance.authStateChanges().listen((user) async {
+      if (user != null && !user.isAnonymous) {
+        uid = user.uid;
+        await ensureUserDoc(user);
+        if (nameCtrl.text.isEmpty && user.displayName != null) {
+          nameCtrl.text = user.displayName!;
+        }
+      } else {
+        uid = null;
+      }
+      if (mounted) setState(() {});
+    });
   }
 
-  Future<String> signIn() async {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user != null) { uid = user.uid; }
-    else {
-      final cred = await FirebaseAuth.instance.signInAnonymously();
-      uid = cred.user!.uid;
-    }
-    final ref = FirebaseFirestore.instance.collection('users').doc(uid);
+  Future<void> ensureUserDoc(User user) async {
+    final ref = FirebaseFirestore.instance.collection('users').doc(user.uid);
     final snap = await ref.get();
     if (!snap.exists) {
-      await ref.set({'name': 'لاعب', 'coins': 100, 'gifts': {},
-        'createdAt': FieldValue.serverTimestamp()});
+      await ref.set({'name': user.displayName ?? 'لاعب', 'email': user.email ?? '',
+        'coins': 100, 'gifts': {}, 'createdAt': FieldValue.serverTimestamp()});
     }
-    return uid!;
+  }
+
+  Future<String?> signInGoogle() async {
+    try {
+      final googleUser = await GoogleSignIn().signIn();
+      if (googleUser == null) return null;
+      final googleAuth = await googleUser.authentication;
+      final credential = GoogleAuthProvider.credential(
+        accessToken: googleAuth.accessToken,
+        idToken: googleAuth.idToken,
+      );
+      final cred = await FirebaseAuth.instance.signInWithCredential(credential);
+      uid = cred.user!.uid;
+      await ensureUserDoc(cred.user!);
+      if (nameCtrl.text.isEmpty && cred.user!.displayName != null) {
+        nameCtrl.text = cred.user!.displayName!;
+      }
+      if (mounted) setState(() {});
+      showMsg('دخلت بحساب جوجل ✅');
+      return uid;
+    } catch (e) {
+      showMsg('حصلت مشكلة في دخول جوجل: $e');
+      return null;
+    }
+  }
+
+  Future<String?> requireLogin() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user != null && !user.isAnonymous) {
+      uid = user.uid;
+      await ensureUserDoc(user);
+      return uid;
+    }
+    showMsg('سجل دخول بجوجل الأول');
+    return signInGoogle();
   }
 
   String get name => nameCtrl.text.trim();
@@ -84,7 +123,8 @@ class _HomeScreenState extends State<HomeScreen> {
     if (!checkName()) return;
     setState(() => busy = true);
     try {
-      final id = await signIn();
+      final id = await requireLogin();
+      if (id == null) return;
       await saveName(id);
       final gifts = await myGifts(id);
       String code;
@@ -112,8 +152,9 @@ class _HomeScreenState extends State<HomeScreen> {
         builder: (_) => LobbyScreen(roomId: code, uid: id, name: name)));
     } catch (e) {
       showMsg('حصلت مشكلة: $e');
+    } finally {
+      if (mounted) setState(() => busy = false);
     }
-    if (mounted) setState(() => busy = false);
   }
 
   Future<void> joinRoom() async {
@@ -122,7 +163,8 @@ class _HomeScreenState extends State<HomeScreen> {
     if (code.length != 4) { showMsg('اكتب رمز الغرفة 4 أرقام'); return; }
     setState(() => busy = true);
     try {
-      final id = await signIn();
+      final id = await requireLogin();
+      if (id == null) return;
       await saveName(id);
       final gifts = await myGifts(id);
       final ref = FirebaseFirestore.instance.collection('rooms').doc(code);
@@ -144,7 +186,9 @@ class _HomeScreenState extends State<HomeScreen> {
         }
       }
     } catch (e) { showMsg('حصلت مشكلة: $e'); }
-    if (mounted) setState(() => busy = false);
+    finally {
+      if (mounted) setState(() => busy = false);
+    }
   }
 
   void showMsg(String m) {
@@ -175,39 +219,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Future<void> openAccount() async {
-    try {
-      final googleUser = await GoogleSignIn().signIn();
-      if (googleUser == null) return;
-      final googleAuth = await googleUser.authentication;
-      final credential = GoogleAuthProvider.credential(
-        accessToken: googleAuth.accessToken,
-        idToken: googleAuth.idToken,
-      );
-      final user = FirebaseAuth.instance.currentUser;
-      if (user != null && user.isAnonymous) {
-        try {
-          await user.linkWithCredential(credential);
-          showMsg('حسابك اتربط بجوجل ✅');
-        } on FirebaseAuthException catch (e) {
-          if (e.code == 'credential-already-in-use') {
-            final cred = await FirebaseAuth.instance.signInWithCredential(credential);
-            uid = cred.user!.uid;
-            await signIn();
-            showMsg('دخلت بحساب جوجل ✅');
-          } else {
-            rethrow;
-          }
-        }
-      } else {
-        showMsg('انت داخل بجوجل أصلاً ✅');
-      }
-      if (mounted) setState(() {});
-    } catch (e) {
-      showMsg('حصلت مشكلة: $e');
-    }
-  }
-
   Future<void> openAdmin() async {
     final ctrl = TextEditingController();
     final ok = await showDialog<bool>(
@@ -215,28 +226,18 @@ class _HomeScreenState extends State<HomeScreen> {
       builder: (_) => AlertDialog(
         title: const Text('دخول الأدمن'),
         content: TextField(controller: ctrl, obscureText: true,
+          keyboardType: TextInputType.number,
           decoration: const InputDecoration(hintText: 'كلمة السر')),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')),
-          FilledButton(onPressed: () => Navigator.pop(context, ctrl.text == adminPassword),
+          FilledButton(onPressed: () => Navigator.pop(context, ctrl.text.trim() == adminPassword),
             child: const Text('دخول')),
         ],
       ),
     );
-    if (ok != true) {
-      if (ok == false) showMsg('كلمة السر غلط');
-      return;
-    }
-    final id = await signIn();
-    final adminSnap = await FirebaseFirestore.instance
-        .collection('admins').doc(id).get();
-    if (!mounted) return;
-    if (adminSnap.exists) {
-      Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminScreen()));
-    } else {
-      Clipboard.setData(ClipboardData(text: id));
-      showMsg('حسابك مش أدمن لسه، الـ ID بتاعك اتنسخ: $id');
-    }
+    if (ok == false) { showMsg('كلمة السر غلط'); return; }
+    if (ok != true || !mounted) return;
+    Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminScreen()));
   }
 
   String giftsText(Map<String, dynamic> gifts) {
@@ -257,6 +258,17 @@ class _HomeScreenState extends State<HomeScreen> {
           padding: const EdgeInsets.all(24),
           child: Column(children: [
             const SizedBox(height: 20),
+            Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
+              FilledButton(onPressed: buyCoins, child: const Text('اشتري كوينز')),
+              if (uid != null)
+                FilledButton(
+                  onPressed: () => Navigator.push(context,
+                    MaterialPageRoute(builder: (_) => GiftShopScreen(uid: uid!))),
+                  child: const Text('🎁 الهدايا')),
+              FilledButton(
+                onPressed: uid == null ? signInGoogle : null,
+                child: Text(uid == null ? '👤 دخول بجوجل' : '✅ داخل بجوجل')),
+            ]),
             if (uid != null)
               StreamBuilder<DocumentSnapshot>(
                 stream: FirebaseFirestore.instance.collection('users').doc(uid).snapshots(),
@@ -265,19 +277,12 @@ class _HomeScreenState extends State<HomeScreen> {
                   final coins = data['coins'] ?? 0;
                   final gifts = Map<String, dynamic>.from(data['gifts'] ?? {});
                   return Column(children: [
-                    Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
-                        child: Text('🪙 $coins', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-                      ),
-                      FilledButton(onPressed: buyCoins, child: const Text('اشتري كوينز')),
-                      FilledButton(
-                        onPressed: () => Navigator.push(context,
-                          MaterialPageRoute(builder: (_) => GiftShopScreen(uid: uid!))),
-                        child: const Text('🎁 الهدايا')),
-                      FilledButton(onPressed: openAccount, child: const Text('👤 دخول بجوجل')),
-                    ]),
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+                      child: Text('🪙 $coins', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+                    ),
                     const SizedBox(height: 8),
                     GestureDetector(
                       onTap: () {
@@ -430,6 +435,7 @@ class AdminScreen extends StatelessWidget {
       body: StreamBuilder<QuerySnapshot>(
         stream: FirebaseFirestore.instance.collection('users').snapshots(),
         builder: (context, snap) {
+          if (snap.hasError) return Center(child: Text('حصلت مشكلة: ${snap.error}'));
           if (!snap.hasData) return const Center(child: CircularProgressIndicator());
           final docs = snap.data!.docs;
           if (docs.isEmpty) return const Center(child: Text('مفيش لاعبين لسه'));
